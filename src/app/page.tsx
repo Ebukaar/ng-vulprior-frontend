@@ -1,69 +1,112 @@
-import Image from "next/image";
+"use client";
+
+import { useRef, useState } from "react";
+import ProfileBuilder from "@/components/ProfileBuilder";
+import RankingsTable from "@/components/RankingsTable";
+import {
+  DEFAULT_AS_OF,
+  ProfileItem,
+  RankedCve,
+  fetchRankings,
+} from "@/lib/rankings";
+
+type State =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "done"; asOf: string; profileSize: number; rows: RankedCve[] };
 
 export default function Home() {
+  const [items, setItems] = useState<ProfileItem[]>([]);
+  const [asOf, setAsOf] = useState(DEFAULT_AS_OF);
+  const [state, setState] = useState<State>({ status: "idle" });
+  const latest = useRef<AbortController | null>(null);
+
+  async function load() {
+    latest.current?.abort(); // a newer click replaces an unfinished request
+    const controller = new AbortController();
+    latest.current = controller;
+    setState({ status: "loading" });
+    try {
+      const rows = await fetchRankings(asOf, items, controller.signal);
+      setState({ status: "done", asOf, profileSize: items.length, rows });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setState({
+        status: "error",
+        message: error instanceof Error ? error.message : "Request failed.",
+      });
+    }
+  }
+
+  const loading = state.status === "loading";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">NG-VulPrior</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Which vulnerabilities should you fix first? CVEs are ranked by
+          severity, known exploitation, exploit likelihood and whether they
+          affect your technology.
+        </p>
+      </header>
+
+      <div className="mt-8">
+        <ProfileBuilder items={items} onChange={setItems} />
+      </div>
+
+      <section className="mt-8 flex flex-wrap items-end gap-4">
+        <label className="text-sm">
+          <span className="mb-1 block font-medium">Rank as of</span>
+          <input
+            type="date"
+            value={asOf}
+            onChange={(e) => setAsOf(e.target.value)}
+            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30 dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={load}
+          disabled={loading || !asOf}
+          className="rounded-md bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:ring-offset-zinc-950"
+        >
+          {loading ? "Ranking…" : "Get Rankings"}
+        </button>
+      </section>
+
+      <section className="mt-8" aria-live="polite">
+        {state.status === "error" && (
+          <p
+            role="alert"
+            className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {state.message}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        )}
+
+        {state.status === "done" && (
+          <>
+            <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
+              Top {state.rows.length} on {state.asOf} ·{" "}
+              {state.profileSize === 0
+                ? "no profile"
+                : `${state.profileSize} product${state.profileSize === 1 ? "" : "s"} in profile`}{" "}
+              · {state.rows.filter((r) => r.relevance).length} affect your
+              profile · {state.rows.filter((r) => r.kev).length} actively
+              exploited
+            </p>
+            {state.rows.length === 0 ? (
+              <p className="text-sm text-zinc-500">
+                No CVEs found for this date.
+              </p>
+            ) : (
+              <RankingsTable rows={state.rows} />
+            )}
+          </>
+        )}
+      </section>
+    </main>
   );
 }

@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NG-VulPrior dashboard
 
-## Getting Started
+The Next.js dashboard for IT staff. The analyst lists the products the organisation runs
+(vendor and product, as CPE names), picks a day and gets the 50 CVEs to look at first, with a
+one-line reason for each. Clicking a row opens the breakdown: CVSS, KEV, EPSS and relevance,
+each with its weight and what it adds to the score.
 
-First, run the development server:
+It is a client of the NestJS API in `../ng-vulprior-backend` (`GET /rankings`).
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# 1. the API (in ../ng-vulprior-backend), on port 3000
+npm run start
+
+# 2. the dashboard, on port 3009
+npm install
+npm run dev          # http://localhost:3009
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Both ports are fixed on purpose: the API's default port is 3000, so the dashboard uses 3009
+(`-p 3009` in `package.json`), and the API only accepts browser requests from
+`http://localhost:3009` unless `CORS_ORIGIN` says otherwise.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Setting | Where | Default |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | this app (`.env.local`, read when `next build`/`next dev` starts) | `http://localhost:3000` |
+| `CORS_ORIGIN` | the API's `.env` (comma-separated origins) | `http://localhost:3009` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it works
 
-## Learn More
+- `src/app/page.tsx`: the page. Holds the profile and the date in state and calls the API.
+- `src/components/ProfileBuilder.tsx`: the vendor/product form and the list of added products.
+  Names are lower-cased and spaces become `_` (`Windows 10` becomes `windows_10`), because
+  that is how CPE names are written.
+- `src/components/RankingsTable.tsx`: the table with expandable rows (one open at a time).
+- `src/lib/rankings.ts`: the API client, types and the NG-VulPrior weights shown in the
+  breakdown (`0.15 / 0.30 / 0.30 / 0.25`; the API does the actual scoring).
 
-To learn more about Next.js, take a look at the following resources:
+The profile lives in the page's state only: reloading the page clears it. The API call is
+`GET /rankings?asOf=YYYY-MM-DD&profile=vendor:product,vendor:product`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- The default date is 2026-11-05. EPSS scores in the database run to 2026-11-01; the API uses
+  the newest score up to 7 days old, so that date still gets EPSS (see the backend README /
+  `progress.md`, entry 36).
 
-## Deploy on Vercel
+## AI assistance
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+A generative AI coding assistant (Anthropic's Claude) was used substantially to build this dashboard.
+See the "AI assistance" section of the backend repository's README for the full statement.
